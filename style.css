@@ -1580,3 +1580,14 @@ body:has(dialog[open]) {
     margin-top: 10px;
   }
 }
+#machine.paused .packets i {
+  animation-play-state: paused;
+}
+@media (max-width: 960px) {
+  .packets i {
+    animation-iteration-count: 2;
+  }
+  .running .packets i {
+    animation-iteration-count: infinite;
+  }
+}

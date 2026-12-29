@@ -419,7 +419,11 @@ function request() {
 }
 function resize() {
   renderer.setPixelRatio(
-    Math.min(devicePixelRatio, 1.65, 1460 / host.clientWidth),
+    Math.min(
+      devicePixelRatio,
+      1.65,
+      (stage.classList.contains("software") ? 680 : 1460) / host.clientWidth,
+    ),
   );
   renderer.setSize(host.clientWidth, host.clientHeight, false);
   dirty = true;
@@ -433,11 +437,14 @@ function render(now) {
     stage.classList.contains("light") ||
     reduced.matches;
   if (paused && !dirty) return;
-  if (!paused && now - prev < 30) {
+  if (
+    !paused &&
+    now - prev < (stage.classList.contains("software") ? 80 : 30)
+  ) {
     request();
     return;
   }
-  t += paused ? 0 : Math.min((now - prev) / 1000, 0.066);
+  t += paused ? 0 : Math.min((now - prev) / 1000, 0.2);
   prev = now;
   dirty = false;
   world.rotation.y += ((paused ? 0 : mx * 0.115) - world.rotation.y) * 0.085;
@@ -469,6 +476,7 @@ function render(now) {
   geo.attributes.position.needsUpdate = true;
   renderer.render(scene, cam);
   if (!host.contains(frame)) {
+    if (stage.classList.contains("running")) run = t;
     host.append(frame);
     stage.classList.add("live");
   }

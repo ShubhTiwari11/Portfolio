@@ -185,23 +185,38 @@ let intent = false;
 function loadScene() {
   const canAnimate =
     desktop.matches && !reduced.matches && !navigator.connection?.saveData;
-  motion.hidden = !canAnimate || !intent;
+  motion.hidden = !canAnimate;
   stage.classList.toggle("light", !canAnimate);
   stage.dispatchEvent(new Event("motion"));
   if (!canAnimate || requested || !intent) return;
   requested = true;
-  const probe = document.createElement("canvas").getContext("webgl2");
+  const probe = document
+    .createElement("canvas")
+    .getContext("webgl2", { failIfMajorPerformanceCaveat: true });
   if (!probe) {
     motion.hidden = true;
     return;
   }
+  // Software rasterizers have a much smaller frame budget. Keep navigation
+  // responsive and let the visitor explicitly start the 3D simulation.
+  const info = probe.getExtension("WEBGL_debug_renderer_info");
+  const software =
+    info &&
+    /swiftshader|llvmpipe|software rasterizer/i.test(
+      probe.getParameter(info.UNMASKED_RENDERER_WEBGL),
+    );
   probe.getExtension("WEBGL_lose_context")?.loseContext();
-  const script = document.createElement("script");
-  script.src = window.embeddedScene || "scene.js";
-  script.onerror = () => {
-    motion.hidden = true;
-  };
-  document.body.append(script);
+  if (software) stage.classList.add("software");
+  function start() {
+    const script = document.createElement("script");
+    script.src = window.embeddedScene || "scene.js";
+    script.onerror = () => {
+      motion.hidden = true;
+    };
+    document.body.append(script);
+  }
+  if (software) stage.addEventListener("workflow", start, { once: true });
+  else start();
 }
 desktop.addEventListener("change", loadScene);
 reduced.addEventListener("change", loadScene);
@@ -211,7 +226,7 @@ function activate() {
   loadScene();
 }
 for (const event of ["pointermove", "pointerdown", "focusin"])
-  document.addEventListener(event, activate, { once: true, passive: true });
+  $(".system").addEventListener(event, activate, { once: true, passive: true });
 loadScene();
 motion.onclick = () => {
   const paused = stage.classList.toggle("paused");
@@ -224,6 +239,7 @@ $(".core").onclick = play.onclick = () => {
   times.forEach(clearTimeout);
   const label = $("span", play);
   if (stage.classList.contains("paused")) motion.click();
+  activate();
   stage.dispatchEvent(new Event("workflow"));
   stage.classList.remove("running");
 
