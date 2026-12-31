@@ -4,9 +4,9 @@ module.exports = async (req,res) => {
   res.setHeader('Cache-Control','private, no-store');
   const origin = apps.get(req.query.app);
   if (!origin || req.method !== 'GET') return res.status(400).json({ready:false});
-  const options = {redirect:'error', signal:AbortSignal.timeout(6500),cache:'no-store'};
+  const options = {headers:{Accept:'application/json, text/html;q=0.9'},redirect:'error', signal:AbortSignal.timeout(6500),cache:'no-store'};
   try {
-    const health = await fetch(origin+(req.query.app==='staybook'?'/api/rooms?limit=1':'/api/health'),options);
+    const health = await fetch(origin+(req.query.app==='staybook'?'/api/rooms?limit=1':'/api/health?check='+Date.now()),options);
     if (!health.ok || !health.headers.get('content-type')?.includes('application/json')) throw Error();
     const result = await health.json();
     // StayBook's deployed /api/health only reports process uptime. Exercise a real read.
@@ -14,7 +14,7 @@ module.exports = async (req,res) => {
       ? Array.isArray(result.data) && result.success!==false
       : result.success && result.data?.database==='connected';
     if (!connected) throw Error();
-    const home = await fetch(origin+'/',options);
+    const home = await fetch(origin+'/?check='+Date.now(),options);
     const html = home.ok && await home.text();
     const title = html && html.match(/<title[^>]*>([^<]*)<\/title>/i);
     const ready = !!title && title[1].toLowerCase().includes(req.query.app) && /<script\b/i.test(html);

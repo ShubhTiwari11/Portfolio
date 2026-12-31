@@ -26,11 +26,20 @@ async function start(openRequested=false){
  get('go').hidden=true;
  get('retry').hidden=true; get('status').textContent='Checking the live app…';
  get('details').textContent='First visits can take about a minute. Explore the screenshots below.';
- const end=Date.now()+105000;
+ const end=Date.now()+120000;
+ let nextWake=0;
  do {
+   // A browser request can wake a sleeping instance even when the server-side check only sees a gateway error.
+   // An opaque response is never treated as proof that the app is ready.
+   if (Date.now()>=nextWake) {
+     nextWake=Date.now()+20000;
+     fetch(get('go').dataset.destination+'api/health?wake='+Date.now(),{
+       method:'GET', mode:'no-cors', credentials:'omit', cache:'no-store', referrerPolicy:'no-referrer'
+     }).catch(()=>{});
+   }
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
    try {
-     const response=await fetch('/api/demo-ready?app=staybook',{cache:'no-store',signal:controller.signal});
+     const response=await fetch('/api/demo-ready?app=staybook&at='+Date.now(),{cache:'no-store',signal:controller.signal});
      if(response.ok && (await response.json()).ready===true){
        get('status').textContent='Live app ready';get('details').textContent='';get('go').hidden=false;
        if((openRequested || !browsing) && !document.hidden) location.replace(get('go').dataset.destination);
