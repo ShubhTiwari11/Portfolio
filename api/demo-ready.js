@@ -6,13 +6,18 @@ module.exports = async (req,res) => {
   if (!origin || req.method !== 'GET') return res.status(400).json({ready:false});
   const options = {redirect:'error', signal:AbortSignal.timeout(6500),cache:'no-store'};
   try {
-    const health = await fetch(origin+'/api/health',options);
+    const health = await fetch(origin+(req.query.app==='staybook'?'/api/rooms?limit=1':'/api/health'),options);
     if (!health.ok || !health.headers.get('content-type')?.includes('application/json')) throw Error();
     const result = await health.json();
-    if (!result.success || (req.query.app==='meetease' && result.data?.database!=='connected')) throw Error();
+    // StayBook's deployed /api/health only reports process uptime. Exercise a real read.
+    const connected = req.query.app==='staybook'
+      ? Array.isArray(result.data) && result.success!==false
+      : result.success && result.data?.database==='connected';
+    if (!connected) throw Error();
     const home = await fetch(origin+'/',options);
     const html = home.ok && await home.text();
-    const ready = !!html && /<title[^>]*>[^<]*(StayBook|MeetEase)/i.test(html) && /<script\b/i.test(html);
+    const title = html && html.match(/<title[^>]*>([^<]*)<\/title>/i);
+    const ready = !!title && title[1].toLowerCase().includes(req.query.app) && /<script\b/i.test(html);
     return res.status(200).json({ready});
   } catch {return res.status(200).json({ready:false});}
 };
